@@ -1,31 +1,35 @@
-// Fetches international gold and silver prices and writes rates.json (PKR per tola).
-// Docs: https://metalpriceapi.com/documentation
+// Writes rates.json (PKR per tola, international rate). No API key needed.
+// Gold and silver in USD per ounce: https://gold-api.com (terms allow commercial use)
+// USD to PKR: https://github.com/fawazahmed0/exchange-api (CC0)
 const fs = require('fs');
 
 const OUNCE_GRAMS = 31.1034768;
 const TOLA_GRAMS = 11.6638038;
+const GOLD_URL = 'https://api.gold-api.com/price/XAU';
+const SILVER_URL = 'https://api.gold-api.com/price/XAG';
+const FX_URL = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json';
 
-function toRates(data) {
-  const { XAU, XAG, PKR } = (data && data.rates) || {};
-  if (!data || !data.success || !(XAU > 0) || !(XAG > 0) || !(PKR > 0)) {
-    throw new Error('Unexpected API response: ' + JSON.stringify(data && data.error));
+function toRates(gold, silver, fx) {
+  const pkr = fx && fx.usd && fx.usd.pkr;
+  if (!(gold && gold.price > 0) || !(silver && silver.price > 0) || !(pkr > 0)) {
+    throw new Error('Unexpected API response');
   }
-  // base is USD: rates.XAU = ounces of gold per 1 USD, rates.PKR = rupees per 1 USD
-  const perTola = ounces => Math.round((PKR / ounces) * (TOLA_GRAMS / OUNCE_GRAMS));
+  const perTola = usdPerOunce => Math.round(usdPerOunce * pkr * (TOLA_GRAMS / OUNCE_GRAMS));
   return {
-    goldPerTola: perTola(XAU),
-    silverPerTola: perTola(XAG),
-    date: new Date(data.timestamp * 1000).toISOString().slice(0, 10),
+    goldPerTola: perTola(gold.price),
+    silverPerTola: perTola(silver.price),
+    date: new Date(gold.updatedAt).toISOString().slice(0, 10),
   };
 }
 
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+  return res.json();
+}
+
 async function main() {
-  const key = process.env.METAL_KEY;
-  if (!key) throw new Error('METAL_KEY secret is missing');
-  const res = await fetch('https://api.metalpriceapi.com/v1/latest?base=USD&currencies=XAU,XAG,PKR', {
-    headers: { 'X-API-KEY': key },
-  });
-  const rates = toRates(await res.json());
+  const rates = toRates(await getJson(GOLD_URL), await getJson(SILVER_URL), await getJson(FX_URL));
   fs.writeFileSync('rates.json', JSON.stringify(rates, null, 2) + '\n');
   console.log(rates);
 }
