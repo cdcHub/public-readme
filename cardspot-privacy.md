@@ -9,6 +9,7 @@ Photos you take in CardSpot, names, categories, phone numbers, addresses, notes,
 ## Permissions
 
 - **Camera:** to photograph a visiting card or a place.
+- **Microphone:** only when you record a voice note. Voice notes stay on your phone.
 - **Location while using the app:** to remember where a card or note was saved and to sort by distance. You can refuse and still use the app.
 
 ## Sharing and other apps
